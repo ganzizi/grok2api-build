@@ -48,6 +48,15 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check existing quality guard image
+        id: existing_qg
+        run: |
+          if docker manifest inspect "ghcr.io/ganzizi/grok2api-build-quality-guard:sha-${{ steps.rev.outputs.sha }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Go
         if: steps.existing.outputs.exists != 'true'
         uses: actions/setup-go@v5
@@ -95,7 +104,7 @@ jobs:
         run: pnpm build
 
       - name: Set up Buildx
-        if: steps.existing.outputs.exists != 'true'
+        if: steps.existing.outputs.exists != 'true' || steps.existing_qg.outputs.exists != 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Build and push
@@ -118,5 +127,26 @@ jobs:
             org.opencontainers.image.version=${{ steps.rev.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          provenance: false
+          sbom: false
+
+      - name: Build and push quality guard
+        if: steps.existing_qg.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./source
+          file: ./source/tools/egress-quality-guard/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/ganzizi/grok2api-build-quality-guard:latest
+            ghcr.io/ganzizi/grok2api-build-quality-guard:main
+            ghcr.io/ganzizi/grok2api-build-quality-guard:sha-${{ steps.rev.outputs.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
+            org.opencontainers.image.source=https://github.com/ganzizi/grok2api
+            org.opencontainers.image.version=${{ steps.rev.outputs.version }}
+          cache-from: type=gha,scope=quality-guard
+          cache-to: type=gha,mode=max,scope=quality-guard
           provenance: false
           sbom: false
