@@ -7,7 +7,7 @@ The fork's own GitHub Actions are currently platform-disabled, so this repositor
 1. Checks out `ganzizi/grok2api:main`
 2. Runs backend tests and vet
 3. Runs frontend lint and build
-4. Publishes `ghcr.io/ganzizi/grok2api-build:latest`
+4. Publishes `ghcr.io/ganzizi/grok2api-deploy:latest`
 
 The 49 server pulls that public image without registry credentials. The image embeds the source revision in `org.opencontainers.image.revision`; the server refuses to mark a deployment complete until the pulled image revision matches the source commit.
 

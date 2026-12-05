@@ -18,6 +18,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      APP_IMAGE: ghcr.io/ganzizi/grok2api-deploy
+      QUALITY_GUARD_IMAGE: ghcr.io/ganzizi/grok2api-deploy-quality-guard
+      APP_PACKAGE: grok2api-deploy
+      QUALITY_GUARD_PACKAGE: grok2api-deploy-quality-guard
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
@@ -42,7 +47,7 @@ jobs:
       - name: Check existing image
         id: existing
         run: |
-          if docker manifest inspect "ghcr.io/ganzizi/grok2api-build:sha-${{ steps.rev.outputs.sha }}" >/dev/null 2>&1; then
+          if docker manifest inspect "$APP_IMAGE:sha-${{ steps.rev.outputs.sha }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -51,7 +56,7 @@ jobs:
       - name: Check existing quality guard image
         id: existing_qg
         run: |
-          if docker manifest inspect "ghcr.io/ganzizi/grok2api-build-quality-guard:sha-${{ steps.rev.outputs.sha }}" >/dev/null 2>&1; then
+          if docker manifest inspect "$QUALITY_GUARD_IMAGE:sha-${{ steps.rev.outputs.sha }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -118,12 +123,12 @@ jobs:
             SOURCE_COMMIT=${{ steps.rev.outputs.sha }}
           push: true
           tags: |
-            ghcr.io/ganzizi/grok2api-build:latest
-            ghcr.io/ganzizi/grok2api-build:main
-            ghcr.io/ganzizi/grok2api-build:sha-${{ steps.rev.outputs.sha }}
+            ${{ env.APP_IMAGE }}:latest
+            ${{ env.APP_IMAGE }}:main
+            ${{ env.APP_IMAGE }}:sha-${{ steps.rev.outputs.sha }}
           labels: |
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
-            org.opencontainers.image.source=https://github.com/ganzizi/grok2api
+            org.opencontainers.image.source=https://github.com/ganzizi/grok2api-build
             org.opencontainers.image.version=${{ steps.rev.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -139,14 +144,27 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ghcr.io/ganzizi/grok2api-build-quality-guard:latest
-            ghcr.io/ganzizi/grok2api-build-quality-guard:main
-            ghcr.io/ganzizi/grok2api-build-quality-guard:sha-${{ steps.rev.outputs.sha }}
+            ${{ env.QUALITY_GUARD_IMAGE }}:latest
+            ${{ env.QUALITY_GUARD_IMAGE }}:main
+            ${{ env.QUALITY_GUARD_IMAGE }}:sha-${{ steps.rev.outputs.sha }}
           labels: |
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
-            org.opencontainers.image.source=https://github.com/ganzizi/grok2api
+            org.opencontainers.image.source=https://github.com/ganzizi/grok2api-build
             org.opencontainers.image.version=${{ steps.rev.outputs.version }}
           cache-from: type=gha,scope=quality-guard
           cache-to: type=gha,mode=max,scope=quality-guard
           provenance: false
           sbom: false
+
+      - name: Set package visibility
+        if: steps.existing.outputs.exists != 'true' || steps.existing_qg.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          if [[ "${{ steps.existing.outputs.exists }}" != "true" ]]; then
+            gh api --method PATCH "user/packages/container/${APP_PACKAGE}" -f visibility=public
+          fi
+          if [[ "${{ steps.existing_qg.outputs.exists }}" != "true" ]]; then
+            gh api --method PATCH "user/packages/container/${QUALITY_GUARD_PACKAGE}" -f visibility=public
+          fi
