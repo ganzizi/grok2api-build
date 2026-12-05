@@ -21,8 +21,6 @@ jobs:
     env:
       APP_IMAGE: ghcr.io/ganzizi/grok2api-deploy
       QUALITY_GUARD_IMAGE: ghcr.io/ganzizi/grok2api-deploy-quality-guard
-      APP_PACKAGE: grok2api-deploy
-      QUALITY_GUARD_PACKAGE: grok2api-deploy-quality-guard
     steps:
       - name: Checkout fork
         uses: actions/checkout@v4
@@ -155,16 +153,3 @@ jobs:
           cache-to: type=gha,mode=max,scope=quality-guard
           provenance: false
           sbom: false
-
-      - name: Set package visibility
-        if: steps.existing.outputs.exists != 'true' || steps.existing_qg.outputs.exists != 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          if [[ "${{ steps.existing.outputs.exists }}" != "true" ]]; then
-            gh api --method PATCH "user/packages/container/${APP_PACKAGE}" -f visibility=public
-          fi
-          if [[ "${{ steps.existing_qg.outputs.exists }}" != "true" ]]; then
-            gh api --method PATCH "user/packages/container/${QUALITY_GUARD_PACKAGE}" -f visibility=public
-          fi

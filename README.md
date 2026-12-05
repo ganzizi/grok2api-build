@@ -9,7 +9,7 @@ The fork's own GitHub Actions are currently platform-disabled, so this repositor
 3. Runs frontend lint and build
 4. Publishes `ghcr.io/ganzizi/grok2api-deploy:latest`
 
-The 49 server pulls that public image without registry credentials. The image embeds the source revision in `org.opencontainers.image.revision`; the server refuses to mark a deployment complete until the pulled image revision matches the source commit.
+The 49 server pulls the public images without registry credentials. After the first publish, set both GHCR packages to **Public** once in GitHub Package settings; the source label links workflow permissions but does not change package visibility. The images embed the source revision in `org.opencontainers.image.revision`; the server refuses to mark a deployment complete until the pulled image revision matches the source commit.
 
 The workflow runs hourly and supports manual dispatch:
 
